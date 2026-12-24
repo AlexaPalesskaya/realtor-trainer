@@ -230,6 +230,9 @@ ul.rev em{font-style:normal;font-family:var(--sans);font-size:.78rem;font-weight
 .sitem>summary .num{font-family:var(--serif);font-weight:700;color:var(--accent);font-size:1.15rem}
 .sitem[open]>summary{font-weight:700}.sbody{margin:.4rem 0}.sbody p{margin:.3rem 0}
 .shortd{margin-top:.8rem;border:1px solid var(--line);border-radius:8px;padding:.5rem .8rem}.shortd summary{cursor:pointer;font-weight:700;color:var(--accent)}
+.oset{margin:.6rem 0 1rem;padding:.8rem;border:1px solid var(--line);border-radius:10px;background:var(--accent-soft)}.oset p label{display:flex;gap:.45rem;align-items:center;margin-top:.35rem}.oset input[type=checkbox]{width:1.1rem;height:1.1rem;margin:0;flex:none}.oset input[type=text]{flex:1;min-width:0;font:inherit;padding:.5rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit}
+.mq{margin-bottom:.8rem}.mq .qb{font-size:.85rem;color:var(--muted)}.mqq{font-weight:700;margin:.4rem 0}.mq .qo{width:100%;margin:.3rem 0}.mres{font-weight:700;font-size:1.1rem}.mres.ok{color:var(--g)}.mres.bad{color:var(--r)}
+.mrev{border-top:1px solid var(--line);padding:.7rem 0}.mrev .mrh{font-weight:700}.mrev.bad .mrh{color:var(--r)}.mrev.ok .mrh{color:var(--g)}.mrev ul{margin:.3rem 0;padding-left:1.1rem}.mrev li.r{color:var(--g);font-weight:600}.mrev li.w{color:var(--r)}
 </style>
 </head>
 <body>
@@ -556,16 +559,46 @@ function viewReview(app){
 
 /* ---------- exam ---------- */
 let examCfg={count:3,pool:'done',prep:15};
+let mockCfg={count:2,prep:15};
 function viewExamSetup(app){
-  const done=ALL.filter(learned).length;
-  const seg=(key,vals)=>`<div class="seg">${vals.map(([v,t])=>`<button data-k="${key}" data-v="${v}" aria-pressed="${examCfg[key]==v}">${t}</button>`).join('')}</div>`;
-  app.innerHTML=`<div class="panel"><h2>Пробный экзамен</h2><p class="hint">Тянешь билет, готовишь тезисы, отвечаешь вслух по таймеру, затем экзаменатор задаёт вопросы из «Что не забыть». Если рядом есть человек, дай ему экран на этапе вопросов экзаменатора.</p>
-  <div class="opt"><label>Вопросов в билете</label>${seg('count',[[1,'1'],[3,'3'],[5,'5']])}</div>
-  <div class="opt"><label>Из каких вопросов тянуть</label>${seg('pool',[['done',`Изученные (${done})`],['oral',`Устные (${ORALN})`],['freq',`Частые устные (${FREQ.size})`],['all',`Все ${Q.length}`]])}</div>
+  const seg=(key,vals)=>`<div class="seg">${vals.map(([v,t])=>`<button data-k="${key}" data-v="${v}" aria-pressed="${mockCfg[key]==v}">${t}</button>`).join('')}</div>`;
+  const nfr=OQ.filter(x=>x.fr).length, last=state.mock||null;
+  app.innerHTML=`<div class="panel"><h2>Пробный экзамен</h2><p class="hint">Как на настоящем экзамене, в два этапа.</p>
+  <ol class="plan"><li><div><div class="t">1. Тест: 20 вопросов</div><div class="d">Случайные вопросы из тестов преподавателя (вкладка «Тесты»). Правильно или нет, не показывается, пока не нажмёшь «Отправить все ответы». Для допуска к устной части нужно 15 правильных и больше.</div></div><span></span></li>
+  <li><div><div class="t">2. Устная часть: билет</div><div class="d">Только после сданного теста. Билет тянется из частых вопросов вкладки «Устный экзамен» (${nfr}). Подготовка, ответ вслух по таймеру, сверка с эталоном.</div></div><span></span></li></ol>
+  <div class="opt"><label>Вопросов в билете</label>${seg('count',[[1,'1'],[2,'2'],[3,'3']])}</div>
   <div class="opt"><label>Время на подготовку</label>${seg('prep',[[0,'Без подготовки'],[10,'10 минут'],[15,'15 минут']])}</div>
-  <div class="row"><button class="btn primary" id="eg">Тянуть билет</button></div></div>`;
-  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;examCfg[k]=k==='pool'?b.dataset.v:+b.dataset.v;render()});
-  document.getElementById('eg').onclick=()=>startExam(examCfg);
+  ${last?`<p class="hint">Последняя попытка: ${last.t}, тест ${last.score} из 20, ${last.score>=15?'допуск получен':'не сдан'}.</p>`:''}
+  <div class="row"><button class="btn primary" id="eg">Начать экзамен</button></div></div>`;
+  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{mockCfg[b.dataset.k]=+b.dataset.v;render()});
+  document.getElementById('eg').onclick=()=>startMock();
+}
+function startMock(){
+  const ids=shuffle(QZN.map(x=>x.id)).slice(0,20);
+  session={ids,ans:{},sent:false,render(app){
+    const top=`<div class="sess"><div><b>Пробный экзамен: тест</b> <span class="muted">отвечено ${Object.keys(this.ans).filter(k=>this.ans[k].length).length} из 20</span></div><button class="btn link" id="quit">Выйти</button></div>`;
+    if(!this.sent){
+      app.innerHTML=top+this.ids.map((id,k)=>{const it=QI(id),sel=this.ans[id]||[];return `<article class="qcard mq"><div class="qbody"><div class="qb">Вопрос ${k+1} из 20 · ${h(it.tp)}</div><p class="mqq">${h(it.q)}</p><p class="hint">Отметь все верные варианты.</p>${it.o.map((o,oi)=>`<button class="qo ${sel.includes(oi)?'on':''}" data-mid="${id}" data-oi="${oi}"><span class="qk">${'АБВГДЕЖЗИК'[oi]||oi+1}</span><span>${h(o)}</span></button>`).join('')}</div></article>`}).join('')+
+      `<div class="panel"><button class="btn primary" id="send">Отправить все ответы</button></div>`;
+      app.querySelectorAll('[data-mid]').forEach(b=>b.onclick=()=>{const id=+b.dataset.mid,oi=+b.dataset.oi,a=this.ans[id]||[];this.ans[id]=a.includes(oi)?a.filter(x=>x!==oi):a.concat(oi);b.classList.toggle('on');const s=app.querySelector('.sess .muted');if(s)s.textContent=`отвечено ${Object.keys(this.ans).filter(k=>this.ans[k].length).length} из 20`});
+      document.getElementById('send').onclick=()=>{const left=this.ids.filter(id=>!(this.ans[id]||[]).length).length;if(left&&!confirm(`Без ответа осталось ${left}. Отправить всё равно?`))return;this.finish();render();window.scrollTo(0,0)};
+    } else {
+      const res=this.ids.map(id=>{const it=QI(id),a=(this.ans[id]||[]).slice().sort(),c=it.c.slice().sort();return {id,it,a,ok:a.length===c.length&&a.every((x,i)=>x===c[i])}});
+      const sc=res.filter(r=>r.ok).length, pass=sc>=15;
+      app.innerHTML=`<div class="panel"><h2>Тест: ${sc} из 20</h2><p class="mres ${pass?'ok':'bad'}">${pass?'Сдано: допуск к устной части получен.':'Не сдано: нужно 15 правильных и больше.'}</p>
+      <div class="row">${pass?`<button class="btn primary" id="oral">Тянуть билет из частых</button>`:`<button class="btn primary" id="again">Пройти тест заново</button>`}<button class="btn" id="back">К экзамену</button></div></div>
+      <div class="panel"><h3>Разбор: сначала ошибки</h3>${res.slice().sort((x,y)=>x.ok-y.ok).map(r=>`<div class="mrev ${r.ok?'ok':'bad'}"><div class="mrh">${r.ok?'✓':'✗'} ${h(r.it.q)}</div><ul>${r.it.o.map((o,oi)=>{const right=r.it.c.includes(oi),mine=r.a.includes(oi);return `<li class="${right?'r':''} ${mine&&!right?'w':''}">${right?'✓ ':mine?'✗ ':''}${h(o)}${mine?' <span class="muted">(твой ответ)</span>':''}</li>`}).join('')}</ul>${r.it.note?`<p class="hint">${h(r.it.note)}</p>`:''}</div>`).join('')}</div>`;
+      const o=document.getElementById('oral'); if(o) o.onclick=()=>{const fr=OQ.filter(x=>x.fr).map(x=>x.id);startOral(shuffle(fr).slice(0,mockCfg.count),'Билет из частых вопросов',{prep:mockCfg.prep,back:'exam'})};
+      const ag=document.getElementById('again'); if(ag) ag.onclick=()=>startMock();
+      document.getElementById('back').onclick=()=>{session=null;go('exam')};
+    }
+    const qb=document.getElementById('quit'); if(qb) qb.onclick=()=>{session=null;go('exam')};
+  },finish(){
+    this.sent=true;const z=qzs();let sc=0;
+    this.ids.forEach(id=>{const it=QI(id),a=(this.ans[id]||[]).slice().sort(),c=it.c.slice().sort(),ok=a.length===c.length&&a.every((x,i)=>x===c[i]);if(ok)sc++;const s=z[id]||{a:0,w:0};s.a++;if(!ok)s.w++;s.last=ok?1:0;s.t=today();z[id]=s});
+    state.mock={t:today(),score:sc};markDay();save();
+  }};
+  render();window.scrollTo(0,0);
 }
 function startExam(cfg){
   let pool=cfg.pool==='all'?ALL:cfg.pool==='oral'?ORAL:cfg.pool==='freq'?FREQC:cfg.pool==='oraldone'?ORAL.filter(learned):ALL.filter(learned);
@@ -690,15 +723,19 @@ function oHead(id){const q=OI(id),c=oc(id),b=c&&c.l?c.b:0;return `<header class=
 let oralDetail=0;
 function startOral(ids,title,opt={}){
   if(!ids.length){alert('Список пуст.');return}
-  session={ids,i:0,rev:false,title,res:{g:0,y:0,r:0},learn:!!opt.learn,render(app){
+  session={ids,i:0,rev:false,title,res:{g:0,y:0,r:0},learn:!!opt.learn,loop:!!opt.loop,round:1,prep:opt.prep||0,back:opt.back||'oral75',render(app){
+    if(this.prep&&!this.prepped){
+      app.innerHTML=`<div class="sess"><div><b>${h(this.title)}</b></div><button class="btn link" id="quit">Выйти</button></div><div class="panel"><h2>Подготовка</h2><ol class="plan">${this.ids.map(id=>`<li><div><div class="t">${id}. ${h(OI(id).t)}</div></div><span></span></li>`).join('')}</ol><div class="row" style="margin:1rem 0">${timerHTML(this.prep*60)}</div><textarea placeholder="Черновик тезисов (не сохраняется)" style="min-height:10rem"></textarea><div class="row" style="margin-top:1rem"><button class="btn primary" id="nx">Начать ответ</button></div></div>`;
+      bindTimer(true);document.getElementById('nx').onclick=()=>{this.prepped=true;render()};document.getElementById('quit').onclick=()=>{session=null;go(this.back)};return}
+    if(this.loop&&this.i>=this.ids.length){this.i=0;this.round++}
     const id=this.ids[this.i];
-    if(id===undefined){app.innerHTML=`<div class="panel"><h2>${h(this.title)}: готово</h2><div class="stats"><span><i class="dot" style="background:var(--g)"></i><b>${this.res.g}</b>знаю</span><span><i class="dot" style="background:var(--y)"></i><b>${this.res.y}</b>частично</span><span><i class="dot" style="background:var(--r)"></i><b>${this.res.r}</b>не знаю</span></div><div class="row" style="margin-top:1rem"><button class="btn primary" id="oback">К списку устных вопросов</button></div></div>`;document.getElementById('oback').onclick=()=>go('oral75');return}
-    const top=`<div class="sess"><div><b>${h(this.title)}</b> <span class="muted">${this.i+1} из ${this.ids.length}</span></div><button class="btn link" id="quit">Выйти</button></div><div class="bar"><i style="width:${this.i/this.ids.length*100}%"></i></div>`;
+    if(id===undefined){app.innerHTML=`<div class="panel"><h2>${h(this.title)}: готово</h2><div class="stats"><span><i class="dot" style="background:var(--g)"></i><b>${this.res.g}</b>знаю</span><span><i class="dot" style="background:var(--y)"></i><b>${this.res.y}</b>частично</span><span><i class="dot" style="background:var(--r)"></i><b>${this.res.r}</b>не знаю</span></div><div class="row" style="margin-top:1rem"><button class="btn primary" id="oback">${this.back==='exam'?'К экзамену':'К списку устных вопросов'}</button></div></div>`;document.getElementById('oback').onclick=()=>{session=null;go(this.back)};return}
+    const top=`<div class="sess"><div><b>${h(this.title)}</b> <span class="muted">${this.i+1} из ${this.ids.length}${this.loop?`, круг ${this.round}`:''}</span></div><button class="btn link" id="quit">${this.loop?'Закончить':'Выйти'}</button></div><div class="bar"><i style="width:${this.i/this.ids.length*100}%"></i></div>`;
     const body=this.rev||this.learn&&this.read?oMaterial(id):(this.learn?`<p class="big-hint">Сначала вспомни, что знаешь по вопросу (30 секунд), потом открой ответ и прочитай его.</p>`:`<p class="big-hint">Ответь вслух: источник, все части вопроса по порядку, итог.</p>${timerHTML(180)}`);
     const foot=this.rev?rateBar():this.learn&&this.read?`<div class="foot"><button class="btn primary" id="show">Ответил вслух, сверить</button></div>`:`<div class="foot"><button class="btn primary" id="${this.learn?'read':'show'}">${this.learn?'Открыть ответ':'Показать эталон'}</button></div>`;
     app.innerHTML=top+`<article class="qcard">${oHead(id)}<div class="qbody">${this.learn&&this.read&&!this.rev?'<p class="hint">Прочитай, закрой глаза и перескажи вслух по схеме: источник, части вопроса, финал. Потом нажми кнопку ниже и оцени себя.</p>':''}${body}</div>${foot}</article>`;
     bindTimer(false);
-    document.getElementById('quit').onclick=()=>go('oral75');
+    document.getElementById('quit').onclick=()=>{session=null;go(this.back)};
     const rd=document.getElementById('read'); if(rd) rd.onclick=()=>{this.read=true;render()};
     const sh=document.getElementById('show'); if(sh) sh.onclick=()=>{this.rev=true;render()};
     app.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>this.pick(b.dataset.rate));
@@ -706,28 +743,45 @@ function startOral(ids,title,opt={}){
   },pick(r){oRate(this.ids[this.i],r);this.res[r]++;this.i++;this.rev=false;this.read=false;render();window.scrollTo(0,0)}};
   render();window.scrollTo(0,0);
 }
+function parseSet(s){const out=new Set();(s||'').split(/[,;\s]+/).forEach(p=>{const m=p.match(/^(\d+)(?:-(\d+))?$/);if(!m)return;let a=+m[1],b=m[2]?+m[2]:a;if(a>b)[a,b]=[b,a];for(let k=a;k<=b&&k<=OQ.length;k++)if(OI(k))out.add(k)});return out}
+function oPool(){const S=parseSet(state.oset);return state.oonly!==false&&S.size?OQ.filter(x=>S.has(x.id)):OQ}
 function viewOral75(app){
-  if(oralDetail){const id=oralDetail;app.innerHTML=`<div class="sess"><button class="btn link" id="oback">Назад</button><div class="row"><button class="btn small" id="oprev" ${id<=1?'disabled':''}>${id-1}</button><button class="btn small" id="onext" ${id>=OQ.length?'disabled':''}>${id+1}</button></div></div><article class="qcard">${oHead(id)}<div class="qbody">${oMaterial(id)}</div>${rateBar()}</article>`;
-    document.getElementById('oback').onclick=()=>{oralDetail=0;render()};document.getElementById('oprev').onclick=()=>{oralDetail=id-1;render()};document.getElementById('onext').onclick=()=>{oralDetail=id+1;render()};
+  const POOL=oPool(),PIDS=POOL.map(x=>x.id);
+  if(oralDetail){const id=oralDetail,pi=PIDS.indexOf(id),prev=pi>0?PIDS[pi-1]:(pi<0?id-1:PIDS[PIDS.length-1]),next=pi>=0&&pi<PIDS.length-1?PIDS[pi+1]:(pi<0?id+1:PIDS[0]);app.innerHTML=`<div class="sess"><button class="btn link" id="oback">Назад</button><div class="row"><button class="btn small" id="oprev" ${prev<1||!OI(prev)?'disabled':''}>&#8249; ${prev}</button><button class="btn small" id="onext" ${!OI(next)?'disabled':''}>${next} &#8250;</button></div></div><article class="qcard">${oHead(id)}<div class="qbody">${oMaterial(id)}</div>${rateBar()}</article>`;
+    document.getElementById('oback').onclick=()=>{oralDetail=0;render()};document.getElementById('oprev').onclick=()=>{oralDetail=prev;render()};document.getElementById('onext').onclick=()=>{oralDetail=next;render()};
     app.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{oRate(id,b.dataset.rate);oralDetail=0;render()});
     app.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.q));return}
-  const cnt={g:0,y:0,r:0,n:0};OQ.forEach(x=>cnt[oStatus(x.id)]++);
-  const fresh=OQ.filter(x=>!oLearned(x.id)&&x.fr).concat(OQ.filter(x=>!oLearned(x.id)&&!x.fr)).map(x=>x.id),due=oDue(),red=OQ.filter(x=>oStatus(x.id)==='r').map(x=>x.id),done=OQ.filter(x=>oLearned(x.id)).map(x=>x.id);
+  const cnt={g:0,y:0,r:0,n:0};POOL.forEach(x=>cnt[oStatus(x.id)]++);
+  const inP=id=>PIDS.includes(id), S=parseSet(state.oset), on=state.oonly!==false&&S.size>0;
+  const fresh=POOL.filter(x=>!oLearned(x.id)&&x.fr).concat(POOL.filter(x=>!oLearned(x.id)&&!x.fr)).map(x=>x.id),due=oDue().filter(inP),red=POOL.filter(x=>oStatus(x.id)==='r').map(x=>x.id),done=POOL.filter(x=>oLearned(x.id)).map(x=>x.id);
   const N=state.onew||5;
   const opts=[
+    ['Карусель по набору',on?`Вопросы ${h(state.oset)} (${PIDS.length}) по кругу: ответил вслух, сверил, оценил, следующий. После последнего снова первый, пока не нажмёшь «Закончить».`:'Укажи номера в поле «Мой набор» ниже, и здесь можно будет гонять их по кругу.',()=>startOral(state.oshuf?shuffle(PIDS):PIDS,'Карусель',{loop:true}),on?1:0],
     ['Учить новые',`${N} следующих неизученных, сначала частые (осталось ${fresh.length}). Прочитать, пересказать вслух, оценить.`,()=>startOral(fresh.slice(0,N),'Новые устные вопросы',{learn:true}),fresh.length],
     ['Повторение',`${due.length} к повторению сегодня по коробкам.`,()=>startOral(due,'Повторение устных'),due.length],
     ['Красный список',`${red.length} с отметкой «не знаю».`,()=>startOral(shuffle(red),'Красный список устных'),red.length],
     ['Тренировка вразнобой','10 случайных из изученных, по 3 минуты на ответ.',()=>startOral(shuffle(done).slice(0,10),'Тренировка вразнобой'),done.length],
-    ['Билет','3 случайных вопроса из всех, как на экзамене.',()=>startOral(shuffle(OQ.map(x=>x.id)).slice(0,3),'Билет'),1],
+    ['Билет',`3 случайных вопроса из ${on?'набора':'всех'}, как на экзамене.`,()=>startOral(shuffle(PIDS).slice(0,3),'Билет'),PIDS.length?1:0],
   ];
   app.innerHTML=`<div class="panel"><h2>Устный экзамен: ${OQ.length} вопросов</h2><p class="hint">Отдельный список вопросов устной части с собранными ответами: 75 вопросов курса и вопросы из экзаменационного списка, которых среди них не было (76 и дальше). Розовая метка «часто» стоит у вопросов, выделенных в экзаменационном списке. Новые выдаются сначала частые. Прогресс здесь свой, он не смешивается с картотекой. В ответе есть ссылки на подробные карточки.</p>
   <div class="stats"><span><i class="dot" style="background:var(--g)"></i><b>${cnt.g}</b>знаю</span><span><i class="dot" style="background:var(--y)"></i><b>${cnt.y}</b>частично</span><span><i class="dot" style="background:var(--r)"></i><b>${cnt.r}</b>не знаю</span><span><i class="dot" style="background:var(--n)"></i><b>${cnt.n}</b>не изучено</span></div>
+  <div class="oset"><label for="osetin"><b>Мой набор</b>: номера вопросов через запятую, можно диапазоны</label><div class="row"><input id="osetin" type="text" inputmode="numeric" placeholder="например: 1-10, 15, 23, 40-45" value="${h(state.oset||'')}"><button class="btn small" id="osetok">Применить</button></div>
+  <div class="row" style="margin-top:.4rem;flex-wrap:wrap;gap:.4rem"><button class="btn small" id="osetfr">Все частые</button><button class="btn small" id="osetred">Все «не знаю»</button><button class="btn small" id="osetclr">Очистить</button></div>
+  ${S.size?`<p class="hint">В наборе ${S.size} ${plural(S.size,['вопрос','вопроса','вопросов'])}. <label><input type="checkbox" id="osetonly" ${on?'checked':''}> показывать только их (во всех режимах и в списке)</label><label><input type="checkbox" id="osetshuf" ${state.oshuf?'checked':''}> перемешивать в карусели</label></p>`:'<p class="hint">Пока набор пуст, показываются все вопросы.</p>'}</div>
   <ol class="plan">${opts.map((o,i)=>`<li><div><div class="t">${o[0]}</div><div class="d">${o[1]}</div></div>${o[3]?`<button class="btn ${i===0||i===1?'primary':''}" data-oo="${i}">Начать</button>`:'<span></span>'}</li>`).join('')}</ol>
+
   <div class="opt"><label>Новых за раз</label><div class="seg">${[3,5,8,10].map(v=>`<button data-on="${v}" aria-pressed="${N===v}">${v}</button>`).join('')}</div></div></div>
-  <div class="panel"><h3>Все вопросы</h3><ul class="list">${OQ.map(x=>`<li><button data-oid="${x.id}"><span class="num">${x.id}</span><span>${h(x.t)}${x.fr?' <span class="obadge freqb">часто</span>':''}</span><span class="sd s-${oStatus(x.id)}"></span></button></li>`).join('')}</ul></div>`;
+  <div class="panel"><h3>${on?`Мой набор (${PIDS.length})`:'Все вопросы'}</h3><ul class="list">${POOL.map(x=>`<li><button data-oid="${x.id}"><span class="num">${x.id}</span><span>${h(x.t)}${x.fr?' <span class="obadge freqb">часто</span>':''}</span><span class="sd s-${oStatus(x.id)}"></span></button></li>`).join('')}</ul></div>`;
   app.querySelectorAll('[data-oo]').forEach(b=>b.onclick=()=>opts[+b.dataset.oo][2]());
   app.querySelectorAll('[data-on]').forEach(b=>b.onclick=()=>{state.onew=+b.dataset.on;save();render()});
+  const setS=v=>{state.oset=v;state.oonly=true;save();render()};
+  document.getElementById('osetok').onclick=()=>setS(document.getElementById('osetin').value.trim());
+  document.getElementById('osetin').onkeydown=e=>{if(e.key==='Enter')setS(e.target.value.trim())};
+  document.getElementById('osetfr').onclick=()=>setS(OQ.filter(x=>x.fr).map(x=>x.id).join(', '));
+  document.getElementById('osetred').onclick=()=>setS(OQ.filter(x=>oStatus(x.id)==='r').map(x=>x.id).join(', '));
+  document.getElementById('osetclr').onclick=()=>setS('');
+  const so=document.getElementById('osetonly'); if(so) so.onchange=()=>{state.oonly=so.checked;save();render()};
+  const sh2=document.getElementById('osetshuf'); if(sh2) sh2.onchange=()=>{state.oshuf=sh2.checked;save()};
   app.querySelectorAll('[data-oid]').forEach(b=>b.onclick=()=>{oralDetail=+b.dataset.oid;render();window.scrollTo(0,0)});
 }
 /* ---------- аудио прямо из карточки ---------- */

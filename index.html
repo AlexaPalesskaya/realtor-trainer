@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
 <title>Тренажёр: аттестация риэлтера</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -237,6 +238,28 @@ ul.rev em{font-style:normal;font-family:var(--sans);font-size:.78rem;font-weight
 </style>
 </head>
 <body>
+<script>
+/* Простой вход по паролю: только от случайных посетителей. Пустой GATE = вход открыт. Прогресс (realtor-trainer-v1) не затрагивается. */
+(()=>{
+  const GATE='aa905fc7956a6d1f09624584e906bcec7083bb022cd384952ffd3f7f00ec4949',KEY='realtor-trainer-gate';
+  if(!GATE||location.protocol==='file:')return;
+  try{if(localStorage.getItem(KEY)===GATE)return}catch(e){}
+  const d=document.createElement('div');d.id='gate';
+  d.style.cssText='position:fixed;inset:0;z-index:99999;background:var(--paper);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:1rem;font-family:var(--sans)';
+  d.innerHTML='<form style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1.25rem;width:100%;max-width:20rem"><h2 style="margin:0 0 .75rem">Вход</h2><label for="gatep">Пароль</label><input id="gatep" type="password" autocomplete="current-password" style="display:block;width:100%;box-sizing:border-box;margin:.35rem 0 .75rem;padding:.6rem;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)"><button class="btn" type="submit">Войти</button><p id="gatee" role="alert" style="color:var(--r);margin:.75rem 0 0"></p></form>';
+  document.body.appendChild(d);document.documentElement.style.overflow='hidden';
+  d.querySelector('form').onsubmit=async e=>{
+    e.preventDefault();const i=d.querySelector('#gatep'),m=d.querySelector('#gatee');
+    try{
+      const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('realtor-trainer:'+i.value.trim()));
+      const x=[...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('');
+      if(x!==GATE){m.textContent='Неверный пароль';i.select();return}
+      try{localStorage.setItem(KEY,GATE)}catch(e){}
+      d.remove();document.documentElement.style.overflow='';
+    }catch(e){m.textContent='Не удалось проверить пароль. Обнови страницу.'}
+  };
+})();
+</script>
 <div class="top">
   <div class="top-in"><div class="brand">Аттестация риэлтера: тренажёр</div><div class="sync">Прогресс хранится в этом браузере</div></div>
   <nav class="tabs" id="tabs"></nav>
